@@ -1,0 +1,14 @@
+{
+  "name": "ls_adls_gen2",
+  "properties": {
+    "description": "ADLS Gen2 Linked Service (`abfss://`) authenticated via System-Assigned Managed Identity",
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://stfleetpulsedev.dfs.core.windows.net"
+    },
+    "connectVia": {
+      "referenceName": "AutoResolveIntegrationRuntime",
+      "type": "IntegrationRuntimeReference"
+    }
+  }
+}

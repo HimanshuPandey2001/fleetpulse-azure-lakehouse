@@ -1,0 +1,28 @@
+{
+  "name": "tr_tumbling_15min",
+  "properties": {
+    "description": "15-minute Tumbling Window Trigger supporting deterministic backfill and concurrency = 1",
+    "runtimeState": "Stopped",
+    "pipeline": {
+      "pipelineReference": {
+        "referenceName": "pl_metadata_driven_medallion",
+        "type": "PipelineReference"
+      },
+      "parameters": {
+        "waveLabel": "@formatDateTime(trigger().outputs.windowStartTime, 'yyyyMMdd_HHmm')"
+      }
+    },
+    "type": "TumblingWindowTrigger",
+    "typeProperties": {
+      "frequency": "Minute",
+      "interval": 15,
+      "startTime": "2026-06-01T00:00:00Z",
+      "delay": "00:01:00",
+      "maxConcurrency": 1,
+      "retryPolicy": {
+        "count": 3,
+        "intervalInSeconds": 60
+      }
+    }
+  }
+}

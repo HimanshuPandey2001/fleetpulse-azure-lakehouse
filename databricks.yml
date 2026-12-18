@@ -1,0 +1,66 @@
+bundle:
+  name: fleetpulse-azure-lakehouse
+
+variables:
+  adls_account:
+    description: "ADLS Gen2 storage account name"
+    default: "stfleetpulsedev"
+  catalog_name:
+    description: "Unity Catalog target catalog"
+    default: "fleetpulse_prod"
+
+resources:
+  jobs:
+    fleetpulse_medallion_workflow:
+      name: "fleetpulse-coldchain-medallion-workflow"
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0/15 * * * ?"
+        timezone_id: "UTC"
+      job_clusters:
+        - job_cluster_key: "ephemeral_photon_cluster"
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "Standard_DS3_v2"
+            num_workers: 2
+            data_security_mode: "SINGLE_USER"
+            runtime_engine: "PHOTON"
+      tasks:
+        - task_key: "bronze_eventhubs_stream"
+          job_cluster_key: "ephemeral_photon_cluster"
+          notebook_task:
+            notebook_path: ./databricks/notebooks/02_eventhubs_structured_streaming_bronze.py
+            base_parameters:
+              adls_account: ${var.adls_account}
+              catalog_name: ${var.catalog_name}
+
+        - task_key: "silver_autoloader_and_scd2"
+          depends_on:
+            - task_key: "bronze_eventhubs_stream"
+          job_cluster_key: "ephemeral_photon_cluster"
+          notebook_task:
+            notebook_path: ./databricks/notebooks/03_silver_autoloader_scd2_and_excursions.py
+            base_parameters:
+              adls_account: ${var.adls_account}
+              catalog_name: ${var.catalog_name}
+
+        - task_key: "gold_star_schema_and_liquid_clustering"
+          depends_on:
+            - task_key: "silver_autoloader_and_scd2"
+          job_cluster_key: "ephemeral_photon_cluster"
+          sql_task:
+            file:
+              path: ./databricks/notebooks/04_gold_coldchain_sla_and_liquid_clustering.sql
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      adls_account: "stfleetpulsedev"
+      catalog_name: "fleetpulse_dev"
+  prod:
+    mode: production
+    variables:
+      adls_account: "stfleetpulseprod"
+      catalog_name: "fleetpulse_prod"

@@ -1,0 +1,41 @@
+{
+  "name": "ds_adls_parquet_parameterized",
+  "properties": {
+    "description": "Reusable ADLS Gen2 Parquet sink dataset parameterized by container, folder, and file name",
+    "linkedServiceName": {
+      "referenceName": "ls_adls_gen2",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "containerName": {
+        "type": "string",
+        "defaultValue": "landing"
+      },
+      "directoryPath": {
+        "type": "string"
+      },
+      "fileName": {
+        "type": "string"
+      }
+    },
+    "type": "Parquet",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": {
+          "value": "@dataset().containerName",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@dataset().directoryPath",
+          "type": "Expression"
+        },
+        "fileName": {
+          "value": "@dataset().fileName",
+          "type": "Expression"
+        }
+      },
+      "compressionCodec": "snappy"
+    }
+  }
+}

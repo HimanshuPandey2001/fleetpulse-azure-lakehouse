@@ -1,0 +1,21 @@
+{
+  "name": "ls_azuresql_erp",
+  "properties": {
+    "description": "Upstream ERP / Control SQL Linked Service resolving connection string from Key Vault",
+    "type": "AzureSqlDatabase",
+    "typeProperties": {
+      "connectionString": {
+        "type": "AzureKeyVaultSecret",
+        "store": {
+          "referenceName": "ls_keyvault",
+          "type": "LinkedServiceReference"
+        },
+        "secretName": "azuresql-erp-conn-str"
+      }
+    },
+    "connectVia": {
+      "referenceName": "AutoResolveIntegrationRuntime",
+      "type": "IntegrationRuntimeReference"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "ds_azuresql_parameterized",
+  "properties": {
+    "description": "Single reusable SQL Dataset parameterized by schemaName and tableName",
+    "linkedServiceName": {
+      "referenceName": "ls_azuresql_erp",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "schemaName": {
+        "type": "string",
+        "defaultValue": "dbo"
+      },
+      "tableName": {
+        "type": "string"
+      }
+    },
+    "type": "AzureSqlTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": {
+        "value": "@dataset().schemaName",
+        "type": "Expression"
+      },
+      "table": {
+        "value": "@dataset().tableName",
+        "type": "Expression"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "ls_azure_databricks",
+  "properties": {
+    "description": "Ephemeral Job Cluster Linked Service using Managed Identity (MSI) authentication",
+    "type": "AzureDatabricks",
+    "typeProperties": {
+      "domain": "https://adb-fleetpulse-dev.azuredatabricks.net",
+      "authentication": "MSI",
+      "workspaceResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-fleetpulse-lakehouse-dev/providers/Microsoft.Databricks/workspaces/dbw-fleetpulse-dev",
+      "newClusterNodeType": "Standard_DS3_v2",
+      "newClusterNumOfWorker": "2",
+      "newClusterVersion": "15.4.x-scala2.12"
+    }
+  }
+}

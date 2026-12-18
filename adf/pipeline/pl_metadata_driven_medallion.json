@@ -1,0 +1,207 @@
+{
+  "name": "pl_metadata_driven_medallion",
+  "properties": {
+    "description": "Enterprise Metadata-Driven Incremental Ingestion + Databricks Silver/Gold Orchestration",
+    "parameters": {
+      "waveLabel": {
+        "type": "string",
+        "defaultValue": "scheduled_window"
+      }
+    },
+    "activities": [
+      {
+        "name": "LookupActiveTables",
+        "description": "Fetch active ERP tables and their last committed watermarks",
+        "type": "Lookup",
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30
+        },
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT config_id, source_entity, watermark_column, last_watermark_value, adls_container, adls_directory FROM dbo.adf_ingestion_config WHERE is_active = 1"
+          },
+          "dataset": {
+            "referenceName": "ds_azuresql_parameterized",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "dbo",
+              "tableName": "adf_ingestion_config"
+            }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "LookupCurrentMaxWatermarks",
+        "dependsOn": [
+          {
+            "activity": "LookupActiveTables",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "type": "ForEach",
+        "typeProperties": {
+          "items": {
+            "value": "@activity('LookupActiveTables').output.value",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 4,
+          "activities": [
+            {
+              "name": "GetEntityNewHighWatermark",
+              "type": "Lookup",
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT COALESCE(CONVERT(varchar(30), MAX(', item().watermark_column, '), 127), ''', item().last_watermark_value, ''') AS new_watermark FROM dbo.', item().source_entity, ' WHERE ', item().watermark_column, ' > ''', item().last_watermark_value, '''')",
+                    "type": "Expression"
+                  }
+                },
+                "dataset": {
+                  "referenceName": "ds_azuresql_parameterized",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "schemaName": "dbo",
+                    "tableName": "@item().source_entity"
+                  }
+                },
+                "firstRowOnly": true
+              }
+            },
+            {
+              "name": "CopyIncrementalSliceToADLS",
+              "dependsOn": [
+                {
+                  "activity": "GetEntityNewHighWatermark",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "type": "Copy",
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30
+              },
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT * FROM dbo.', item().source_entity, ' WHERE ', item().watermark_column, ' > ''', item().last_watermark_value, ''' AND ', item().watermark_column, ' <= ''', activity('GetEntityNewHighWatermark').output.firstRow.new_watermark, '''')",
+                    "type": "Expression"
+                  }
+                },
+                "sink": {
+                  "type": "ParquetSink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  }
+                }
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_azuresql_parameterized",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "schemaName": "dbo",
+                    "tableName": "@item().source_entity"
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_adls_parquet_parameterized",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "containerName": "@item().adls_container",
+                    "directoryPath": "@concat(item().adls_directory, '/', pipeline().parameters.waveLabel)",
+                    "fileName": "@concat(item().source_entity, '.parquet')"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "AdvanceEntityWatermark",
+              "dependsOn": [
+                {
+                  "activity": "CopyIncrementalSliceToADLS",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "type": "SqlServerStoredProcedure",
+              "typeProperties": {
+                "storedProcedureName": "dbo.usp_update_watermark",
+                "storedProcedureParameters": {
+                  "config_id": {
+                    "value": "@item().config_id",
+                    "type": "Int32"
+                  },
+                  "new_watermark": {
+                    "value": "@activity('GetEntityNewHighWatermark').output.firstRow.new_watermark",
+                    "type": "String"
+                  },
+                  "pipeline_run_id": {
+                    "value": "@pipeline().RunId",
+                    "type": "String"
+                  }
+                }
+              },
+              "linkedServiceName": {
+                "referenceName": "ls_azuresql_erp",
+                "type": "LinkedServiceReference"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "ExecuteDatabricksSilverAndGold",
+        "dependsOn": [
+          {
+            "activity": "LookupCurrentMaxWatermarks",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "type": "DatabricksNotebook",
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60
+        },
+        "typeProperties": {
+          "notebookPath": "/Repos/production/fleetpulse-azure-lakehouse/databricks/notebooks/03_silver_autoloader_scd2_and_excursions",
+          "baseParameters": {
+            "adls_account": "stfleetpulsedev",
+            "pipeline_run_id": "@pipeline().RunId"
+          }
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_azure_databricks",
+          "type": "LinkedServiceReference"
+        }
+      },
+      {
+        "name": "NotifyTeamsWebhookOnFailure",
+        "dependsOn": [
+          {
+            "activity": "ExecuteDatabricksSilverAndGold",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "type": "WebActivity",
+        "typeProperties": {
+          "url": "https://outlook.office.com/webhook/fleetpulse-ops-alerts",
+          "method": "POST",
+          "body": {
+            "value": "@concat('{\"pipeline\":\"', pipeline().Pipeline, '\",\"runId\":\"', pipeline().RunId, '\",\"status\":\"FAILED\"}')",
+            "type": "Expression"
+          }
+        }
+      }
+    ]
+  }
+}

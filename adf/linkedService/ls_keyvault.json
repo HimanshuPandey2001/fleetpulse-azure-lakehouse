@@ -1,0 +1,11 @@
+{
+  "name": "ls_keyvault",
+  "properties": {
+    "description": "Azure Key Vault Linked Service using ADF System-Assigned Managed Identity",
+    "annotations": ["security", "rbac"],
+    "type": "AzureKeyVault",
+    "typeProperties": {
+      "baseUrl": "https://kv-fleetpulse-dev.vault.azure.net/"
+    }
+  }
+}
