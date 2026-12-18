@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fleetpulse-azure-lakehouse"
+version = "1.0.0"
+description = "Enterprise Azure Data Engineering Lakehouse (ADLS Gen2, ADF Metadata Pipelines, Event Hubs IoT Streaming, Key Vault, Bicep & Azure Databricks)"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Himanshu Pandey" }
+]
+dependencies = [
+    "pyarrow>=15.0.0",
+]
+
+[project.optional-dependencies]
+azure = [
+    "azure-identity>=1.17.0",
+    "azure-keyvault-secrets>=4.8.0",
+    "azure-storage-blob>=12.20.0",
+    "azure-storage-file-datalake>=12.15.0",
+    "azure-eventhub>=5.12.0",
+]
+spark = [
+    "pyspark>=3.5.0",
+]
+postgres = [
+    "psycopg[binary]>=3.1.0",
+]
+ui = [
+    "streamlit>=1.35.0",
+    "plotly>=5.20.0",
+    "pandas>=2.1.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+fleetpulse = "fleetpulse.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,29 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local Azure cloud state, Azurite data, SQLite DBs & Parquet files
+data/
+.azurite/
+*.db
+*.db-journal
+*.db-wal
+
+# Spark & Databricks local artifacts
+spark-warehouse/
+metastore_db/
+derby.log
+.databricks/
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db
